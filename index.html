@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sonic the Hedgehog 2 Retime Calculator (RTA-TBC)</title>
+<title>Sonic the Hedgehog 2 Retime Calculator (RTA-TBC and IGT)</title>
 <style>
 :root{--bg:#0b1440;--panel:#14215c;--line:#2c3c8c;--text:#f2f5ff;--muted:#a9b4e0;--gold:#ffd23f;--bad:#ff7a7a}
 *{box-sizing:border-box}
@@ -31,7 +31,10 @@ dt{color:var(--muted)}
 dd{margin:0;text-align:end;direction:ltr;font-family:ui-monospace,Consolas,monospace}
 .final{font-size:1.5rem;font-weight:700;color:var(--gold)}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-#error{color:var(--bad);margin:8px 0 0}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px}
+.tabs button{font-weight:700}
+.tabs button[aria-selected=true]{background:var(--gold);border-color:var(--gold);color:var(--bg)}
+.err,#error{color:var(--bad);margin:8px 0 0}
 p.note{color:var(--muted);font-size:.9rem}
 </style>
 </head>
@@ -43,6 +46,12 @@ p.note{color:var(--muted);font-size:.9rem}
 </header>
 <div class="stripe" aria-hidden="true"></div>
 
+<div class="tabs" role="tablist" dir="ltr">
+  <button id="tab-rta" type="button" role="tab">RTA-TBC</button>
+  <button id="tab-igt" type="button" role="tab">IGT</button>
+</div>
+
+<div id="panel-rta" role="tabpanel">
 <section>
   <h2 data-t="time"></h2>
   <div class="two">
@@ -78,27 +87,53 @@ p.note{color:var(--muted);font-size:.9rem}
     <button id="clear" type="button" data-t="clear"></button>
   </div>
 </section>
+</div>
+
+<div id="panel-igt" role="tabpanel" hidden>
+<section>
+  <h2 data-t="igtlevels"></h2>
+  <table>
+    <thead><tr><th data-t="stage"></th><th data-t="igttime"></th></tr></thead>
+    <tbody id="splits"></tbody>
+  </table>
+  <p class="note" data-t="igtfmt"></p>
+</section>
+<section aria-live="polite">
+  <h2 data-t="results"></h2>
+  <dl>
+    <dt data-t="igtcount"></dt><dd id="igtcount"></dd>
+    <dt data-t="igttotal"></dt><dd id="igttotal" class="final"></dd>
+  </dl>
+  <p id="igterror" class="err"></p>
+  <div class="row">
+    <button id="igtcopy" type="button" data-t="copy"></button>
+    <button id="igtclear" type="button" data-t="clear"></button>
+  </div>
+</section>
+</div>
 <p class="note" data-t="footer"></p>
 </main>
 <script>
 const STAGES=['EH1','EH2','CP1','CP2','AR1','AR2','CN1','CN2','HT1','HT2','MC1','MC2','OO1','OO2','M1','M2','M3'];
 const EXAMPLE={start:'0:00:10.000',end:'0:27:41.000',
   k:[50,5,50,10,50,5,5,4,4,4,5,5,5,4,4,4,2],c:[2,0,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0]};
+const SPLITS=[...STAGES,'SCZ','WFZ','DEZ'];
 const RATE=5.99228; // miles de puntos contados por segundo (NTSC)
 const T={
- ko:{"time": "시간", "start": "시작 시간", "end": "종료 시간", "format": "형식: h:mm:ss.ms, mm:ss.ms 또는 초.", "levels": "스테이지별 입력", "stage": "스테이지", "points": "점수 (K)", "continues": "컨티뉴", "nobonus": "SCZ부터 DEZ까지는 타임 보너스가 없습니다.", "results": "결과", "total": "총점", "tbadj": "TB 보정", "cadj": "C 보정", "rta": "시간 (RTA)", "tb": "시간 -TB", "tbc": "시간 -TBC", "copy": "결과 복사", "copied": "복사했습니다!", "example": "예시 불러오기", "clear": "모두 지우기", "footer": "Keingz7가 만든 도구입니다. SEGA 및 speedrun.com과는 관련이 없습니다. Sonic the Hedgehog는 SEGA가 소유한 프랜차이즈입니다.", "etime": "시간 형식을 확인하세요.", "eorder": "종료 시간은 시작 시간보다 늦어야 합니다.", "enum": "점수와 컨티뉴는 음수일 수 없습니다."},
- it:{"time": "Tempo", "start": "Inizio", "end": "Fine", "format": "Formato: h:mm:ss.ms, mm:ss.ms o secondi.", "levels": "Singoli livelli", "stage": "Livello", "points": "Punti (K)", "continues": "Continue", "nobonus": "Non c’è Time Bonus da SCZ a DEZ.", "results": "Risultati", "total": "Punti totali", "tbadj": "Correzione TB", "cadj": "Correzione C", "rta": "Tempo (RTA)", "tb": "Tempo -TB", "tbc": "Tempo -TBC", "copy": "Copia risultato", "copied": "Copiato!", "example": "Carica esempio", "clear": "Cancella tutto", "footer": "Strumento creato da Keingz7. Non è affiliato a SEGA né a speedrun.com. Sonic the Hedgehog è un franchise di proprietà di SEGA.", "etime": "Controlla il formato del tempo.", "eorder": "La fine deve essere successiva all’inizio.", "enum": "Punti e continue non possono essere negativi."},
- ru:{"time": "Время", "start": "Время начала", "end": "Время окончания", "format": "Формат: h:mm:ss.ms, mm:ss.ms или секунды.", "levels": "Отдельные уровни", "stage": "Уровень", "points": "Очки (K)", "continues": "Продолжения", "nobonus": "С SCZ по DEZ нет бонуса за время.", "results": "Результаты", "total": "Всего очков", "tbadj": "Поправка TB", "cadj": "Поправка C", "rta": "Время (RTA)", "tb": "Время -TB", "tbc": "Время -TBC", "copy": "Копировать результат", "copied": "Скопировано!", "example": "Загрузить пример", "clear": "Очистить всё", "footer": "Инструмент создан Keingz7. Он не связан с SEGA или speedrun.com. Sonic the Hedgehog — франшиза, принадлежащая SEGA.", "etime": "Проверьте формат времени.", "eorder": "Время окончания должно быть позже времени начала.", "enum": "Очки и продолжения не могут быть отрицательными."},
- en:{"time": "Time", "start": "Start time", "end": "End time", "format": "Format: h:mm:ss.ms, mm:ss.ms or seconds.", "levels": "Individual levels", "stage": "Stage", "points": "Points (K)", "continues": "Continues", "nobonus": "No Time Bonus in SCZ to DEZ.", "results": "Results", "total": "Total points", "tbadj": "TB adjust", "cadj": "C adjust", "rta": "Time (RTA)", "tb": "Time -TB", "tbc": "Time -TBC", "copy": "Copy result", "copied": "Copied!", "example": "Load example", "clear": "Clear all", "footer": "Tool made by Keingz7. This is not affiliated with SEGA or speedrun.com. Sonic the Hedgehog is a franchise owned by SEGA.", "etime": "Check the time format.", "eorder": "End time must be later than start time.", "enum": "Points and continues cannot be negative."},
- es:{"time": "Tiempo", "start": "Inicio", "end": "Final", "format": "Formato: h:mm:ss.ms, mm:ss.ms o segundos.", "levels": "Niveles individuales", "stage": "Nivel", "points": "Puntos (K)", "continues": "Continues", "nobonus": "No hay Time Bonus de SCZ a DEZ.", "results": "Resultados", "total": "Puntos totales", "tbadj": "Ajuste TB", "cadj": "Ajuste C", "rta": "Tiempo (RTA)", "tb": "Tiempo -TB", "tbc": "Tiempo -TBC", "copy": "Copiar resultado", "copied": "¡Copiado!", "example": "Cargar ejemplo", "clear": "Borrar todo", "footer": "Herramienta hecha por Keingz7. Esto no está afiliado a SEGA ni a speedrun.com. Sonic the Hedgehog es una franquicia propietaria de SEGA.", "etime": "Revisa el formato del tiempo.", "eorder": "El final debe ser mayor que el inicio.", "enum": "Los puntos y continues no pueden ser negativos."},
- pt:{"time": "Tempo", "start": "Início", "end": "Fim", "format": "Formato: h:mm:ss.ms, mm:ss.ms ou segundos.", "levels": "Níveis individuais", "stage": "Fase", "points": "Pontos (K)", "continues": "Continues", "nobonus": "Não há Time Bonus de SCZ a DEZ.", "results": "Resultados", "total": "Pontos totais", "tbadj": "Ajuste TB", "cadj": "Ajuste C", "rta": "Tempo (RTA)", "tb": "Tempo -TB", "tbc": "Tempo -TBC", "copy": "Copiar resultado", "copied": "Copiado!", "example": "Carregar exemplo", "clear": "Limpar tudo", "footer": "Ferramenta feita por Keingz7. Não é afiliada à SEGA nem ao speedrun.com. Sonic the Hedgehog é uma franquia de propriedade da SEGA.", "etime": "Verifique o formato do tempo.", "eorder": "O fim deve ser maior que o início.", "enum": "Pontos e continues não podem ser negativos."},
- fr:{"time": "Temps", "start": "Début", "end": "Fin", "format": "Format : h:mm:ss.ms, mm:ss.ms ou secondes.", "levels": "Niveaux individuels", "stage": "Niveau", "points": "Points (K)", "continues": "Continues", "nobonus": "Pas de Time Bonus de SCZ à DEZ.", "results": "Résultats", "total": "Total des points", "tbadj": "Ajustement TB", "cadj": "Ajustement C", "rta": "Temps (RTA)", "tb": "Temps -TB", "tbc": "Temps -TBC", "copy": "Copier le résultat", "copied": "Copié !", "example": "Charger l’exemple", "clear": "Tout effacer", "footer": "Outil créé par Keingz7. Il n’est affilié ni à SEGA ni à speedrun.com. Sonic the Hedgehog est une franchise appartenant à SEGA.", "etime": "Vérifiez le format du temps.", "eorder": "La fin doit être postérieure au début.", "enum": "Les points et les continues ne peuvent pas être négatifs."},
- zh:{"time": "时间", "start": "开始时间", "end": "结束时间", "format": "格式：h:mm:ss.ms、mm:ss.ms 或秒数。", "levels": "各关卡", "stage": "关卡", "points": "分数 (K)", "continues": "续关次数", "nobonus": "SCZ 至 DEZ 没有时间奖励。", "results": "结果", "total": "总分", "tbadj": "时间奖励修正 (TB)", "cadj": "续关修正 (C)", "rta": "时间 (RTA)", "tb": "时间 -TB", "tbc": "时间 -TBC", "copy": "复制结果", "copied": "已复制！", "example": "载入示例", "clear": "全部清除", "footer": "本工具由 Keingz7 制作。本工具与 SEGA 及 speedrun.com 无关联。Sonic the Hedgehog 是 SEGA 旗下的系列作品。", "etime": "请检查时间格式。", "eorder": "结束时间必须晚于开始时间。", "enum": "分数和续关次数不能为负数。"},
- ja:{"time": "タイム", "start": "開始時間", "end": "終了時間", "format": "形式：h:mm:ss.ms、mm:ss.ms、または秒数。", "levels": "各ステージ", "stage": "ステージ", "points": "スコア (K)", "continues": "コンティニュー", "nobonus": "SCZからDEZまではタイムボーナスがありません。", "results": "結果", "total": "合計スコア", "tbadj": "TB補正", "cadj": "C補正", "rta": "タイム (RTA)", "tb": "タイム -TB", "tbc": "タイム -TBC", "copy": "結果をコピー", "copied": "コピーしました！", "example": "例を読み込む", "clear": "すべて消去", "footer": "Keingz7が制作したツールです。SEGAおよびspeedrun.comとは一切関係ありません。Sonic the HedgehogはSEGAが所有するフランチャイズです。", "etime": "時間の形式を確認してください。", "eorder": "終了時間は開始時間より後にしてください。", "enum": "スコアとコンティニューに負の値は入力できません。"},
- ar:{"time": "الوقت", "start": "وقت البداية", "end": "وقت النهاية", "format": "الصيغة: h:mm:ss.ms أو mm:ss.ms أو بالثواني.", "levels": "المراحل", "stage": "المرحلة", "points": "النقاط (K)", "continues": "مرات الاستمرار", "nobonus": "لا توجد مكافأة وقت من SCZ إلى DEZ.", "results": "النتائج", "total": "مجموع النقاط", "tbadj": "تعديل TB", "cadj": "تعديل C", "rta": "الوقت (RTA)", "tb": "الوقت ‎-TB", "tbc": "الوقت ‎-TBC", "copy": "نسخ النتيجة", "copied": "تم النسخ!", "example": "تحميل مثال", "clear": "مسح الكل", "footer": "أداة من صنع Keingz7. هذه الأداة غير تابعة لشركة SEGA ولا لموقع speedrun.com. ‏Sonic the Hedgehog سلسلة ألعاب مملوكة لشركة SEGA.", "etime": "تحقق من صيغة الوقت.", "eorder": "يجب أن يكون وقت النهاية بعد وقت البداية.", "enum": "لا يمكن أن تكون النقاط أو مرات الاستمرار سالبة."}
+ ko:{"igtlevels": "스플릿 (IGT)", "igttime": "게임 내 시간", "igtfmt": "형식: m:ss, m:ss.ms 또는 초.", "igtcount": "입력한 스플릿", "igttotal": "총 IGT", "time": "시간", "start": "시작 시간", "end": "종료 시간", "format": "형식: h:mm:ss.ms, mm:ss.ms 또는 초.", "levels": "스테이지별 입력", "stage": "스테이지", "points": "점수 (K)", "continues": "컨티뉴", "nobonus": "SCZ부터 DEZ까지는 타임 보너스가 없습니다.", "results": "결과", "total": "총점", "tbadj": "TB 보정", "cadj": "C 보정", "rta": "시간 (RTA)", "tb": "시간 -TB", "tbc": "시간 -TBC", "copy": "결과 복사", "copied": "복사했습니다!", "example": "예시 불러오기", "clear": "모두 지우기", "footer": "Keingz7가 만든 도구입니다. SEGA 및 speedrun.com과는 관련이 없습니다. Sonic the Hedgehog는 SEGA가 소유한 프랜차이즈입니다.", "etime": "시간 형식을 확인하세요.", "eorder": "종료 시간은 시작 시간보다 늦어야 합니다.", "enum": "점수와 컨티뉴는 음수일 수 없습니다."},
+ it:{"igtlevels": "Split (IGT)", "igttime": "Tempo IGT", "igtfmt": "Formato: m:ss, m:ss.ms o secondi.", "igtcount": "Split inseriti", "igttotal": "IGT totale", "time": "Tempo", "start": "Inizio", "end": "Fine", "format": "Formato: h:mm:ss.ms, mm:ss.ms o secondi.", "levels": "Singoli livelli", "stage": "Livello", "points": "Punti (K)", "continues": "Continue", "nobonus": "Non c’è Time Bonus da SCZ a DEZ.", "results": "Risultati", "total": "Punti totali", "tbadj": "Correzione TB", "cadj": "Correzione C", "rta": "Tempo (RTA)", "tb": "Tempo -TB", "tbc": "Tempo -TBC", "copy": "Copia risultato", "copied": "Copiato!", "example": "Carica esempio", "clear": "Cancella tutto", "footer": "Strumento creato da Keingz7. Non è affiliato a SEGA né a speedrun.com. Sonic the Hedgehog è un franchise di proprietà di SEGA.", "etime": "Controlla il formato del tempo.", "eorder": "La fine deve essere successiva all’inizio.", "enum": "Punti e continue non possono essere negativi."},
+ ru:{"igtlevels": "Сплиты (IGT)", "igttime": "Игровое время", "igtfmt": "Формат: m:ss, m:ss.ms или секунды.", "igtcount": "Введено сплитов", "igttotal": "Общее IGT", "time": "Время", "start": "Время начала", "end": "Время окончания", "format": "Формат: h:mm:ss.ms, mm:ss.ms или секунды.", "levels": "Отдельные уровни", "stage": "Уровень", "points": "Очки (K)", "continues": "Продолжения", "nobonus": "С SCZ по DEZ нет бонуса за время.", "results": "Результаты", "total": "Всего очков", "tbadj": "Поправка TB", "cadj": "Поправка C", "rta": "Время (RTA)", "tb": "Время -TB", "tbc": "Время -TBC", "copy": "Копировать результат", "copied": "Скопировано!", "example": "Загрузить пример", "clear": "Очистить всё", "footer": "Инструмент создан Keingz7. Он не связан с SEGA или speedrun.com. Sonic the Hedgehog — франшиза, принадлежащая SEGA.", "etime": "Проверьте формат времени.", "eorder": "Время окончания должно быть позже времени начала.", "enum": "Очки и продолжения не могут быть отрицательными."},
+ en:{"igtlevels": "Splits (IGT)", "igttime": "In-game time", "igtfmt": "Format: m:ss, m:ss.ms or seconds.", "igtcount": "Splits entered", "igttotal": "Total IGT", "time": "Time", "start": "Start time", "end": "End time", "format": "Format: h:mm:ss.ms, mm:ss.ms or seconds.", "levels": "Individual levels", "stage": "Stage", "points": "Points (K)", "continues": "Continues", "nobonus": "No Time Bonus in SCZ to DEZ.", "results": "Results", "total": "Total points", "tbadj": "TB adjust", "cadj": "C adjust", "rta": "Time (RTA)", "tb": "Time -TB", "tbc": "Time -TBC", "copy": "Copy result", "copied": "Copied!", "example": "Load example", "clear": "Clear all", "footer": "Tool made by Keingz7. This is not affiliated with SEGA or speedrun.com. Sonic the Hedgehog is a franchise owned by SEGA.", "etime": "Check the time format.", "eorder": "End time must be later than start time.", "enum": "Points and continues cannot be negative."},
+ es:{"igtlevels": "Splits (IGT)", "igttime": "Tiempo IGT", "igtfmt": "Formato: m:ss, m:ss.ms o segundos.", "igtcount": "Splits introducidos", "igttotal": "IGT total", "time": "Tiempo", "start": "Inicio", "end": "Final", "format": "Formato: h:mm:ss.ms, mm:ss.ms o segundos.", "levels": "Niveles individuales", "stage": "Nivel", "points": "Puntos (K)", "continues": "Continues", "nobonus": "No hay Time Bonus de SCZ a DEZ.", "results": "Resultados", "total": "Puntos totales", "tbadj": "Ajuste TB", "cadj": "Ajuste C", "rta": "Tiempo (RTA)", "tb": "Tiempo -TB", "tbc": "Tiempo -TBC", "copy": "Copiar resultado", "copied": "¡Copiado!", "example": "Cargar ejemplo", "clear": "Borrar todo", "footer": "Herramienta hecha por Keingz7. Esto no está afiliado a SEGA ni a speedrun.com. Sonic the Hedgehog es una franquicia propietaria de SEGA.", "etime": "Revisa el formato del tiempo.", "eorder": "El final debe ser mayor que el inicio.", "enum": "Los puntos y continues no pueden ser negativos."},
+ pt:{"igtlevels": "Splits (IGT)", "igttime": "Tempo IGT", "igtfmt": "Formato: m:ss, m:ss.ms ou segundos.", "igtcount": "Splits inseridos", "igttotal": "IGT total", "time": "Tempo", "start": "Início", "end": "Fim", "format": "Formato: h:mm:ss.ms, mm:ss.ms ou segundos.", "levels": "Níveis individuais", "stage": "Fase", "points": "Pontos (K)", "continues": "Continues", "nobonus": "Não há Time Bonus de SCZ a DEZ.", "results": "Resultados", "total": "Pontos totais", "tbadj": "Ajuste TB", "cadj": "Ajuste C", "rta": "Tempo (RTA)", "tb": "Tempo -TB", "tbc": "Tempo -TBC", "copy": "Copiar resultado", "copied": "Copiado!", "example": "Carregar exemplo", "clear": "Limpar tudo", "footer": "Ferramenta feita por Keingz7. Não é afiliada à SEGA nem ao speedrun.com. Sonic the Hedgehog é uma franquia de propriedade da SEGA.", "etime": "Verifique o formato do tempo.", "eorder": "O fim deve ser maior que o início.", "enum": "Pontos e continues não podem ser negativos."},
+ fr:{"igtlevels": "Splits (IGT)", "igttime": "Temps IGT", "igtfmt": "Format : m:ss, m:ss.ms ou secondes.", "igtcount": "Splits saisis", "igttotal": "IGT total", "time": "Temps", "start": "Début", "end": "Fin", "format": "Format : h:mm:ss.ms, mm:ss.ms ou secondes.", "levels": "Niveaux individuels", "stage": "Niveau", "points": "Points (K)", "continues": "Continues", "nobonus": "Pas de Time Bonus de SCZ à DEZ.", "results": "Résultats", "total": "Total des points", "tbadj": "Ajustement TB", "cadj": "Ajustement C", "rta": "Temps (RTA)", "tb": "Temps -TB", "tbc": "Temps -TBC", "copy": "Copier le résultat", "copied": "Copié !", "example": "Charger l’exemple", "clear": "Tout effacer", "footer": "Outil créé par Keingz7. Il n’est affilié ni à SEGA ni à speedrun.com. Sonic the Hedgehog est une franchise appartenant à SEGA.", "etime": "Vérifiez le format du temps.", "eorder": "La fin doit être postérieure au début.", "enum": "Les points et les continues ne peuvent pas être négatifs."},
+ zh:{"igtlevels": "分段 (IGT)", "igttime": "游戏内时间", "igtfmt": "格式：m:ss、m:ss.ms 或秒数。", "igtcount": "已输入分段", "igttotal": "IGT 总时间", "time": "时间", "start": "开始时间", "end": "结束时间", "format": "格式：h:mm:ss.ms、mm:ss.ms 或秒数。", "levels": "各关卡", "stage": "关卡", "points": "分数 (K)", "continues": "续关次数", "nobonus": "SCZ 至 DEZ 没有时间奖励。", "results": "结果", "total": "总分", "tbadj": "时间奖励修正 (TB)", "cadj": "续关修正 (C)", "rta": "时间 (RTA)", "tb": "时间 -TB", "tbc": "时间 -TBC", "copy": "复制结果", "copied": "已复制！", "example": "载入示例", "clear": "全部清除", "footer": "本工具由 Keingz7 制作。本工具与 SEGA 及 speedrun.com 无关联。Sonic the Hedgehog 是 SEGA 旗下的系列作品。", "etime": "请检查时间格式。", "eorder": "结束时间必须晚于开始时间。", "enum": "分数和续关次数不能为负数。"},
+ ja:{"igtlevels": "スプリット (IGT)", "igttime": "ゲーム内タイム", "igtfmt": "形式：m:ss、m:ss.ms、または秒数。", "igtcount": "入力済みスプリット", "igttotal": "合計IGT", "time": "タイム", "start": "開始時間", "end": "終了時間", "format": "形式：h:mm:ss.ms、mm:ss.ms、または秒数。", "levels": "各ステージ", "stage": "ステージ", "points": "スコア (K)", "continues": "コンティニュー", "nobonus": "SCZからDEZまではタイムボーナスがありません。", "results": "結果", "total": "合計スコア", "tbadj": "TB補正", "cadj": "C補正", "rta": "タイム (RTA)", "tb": "タイム -TB", "tbc": "タイム -TBC", "copy": "結果をコピー", "copied": "コピーしました！", "example": "例を読み込む", "clear": "すべて消去", "footer": "Keingz7が制作したツールです。SEGAおよびspeedrun.comとは一切関係ありません。Sonic the HedgehogはSEGAが所有するフランチャイズです。", "etime": "時間の形式を確認してください。", "eorder": "終了時間は開始時間より後にしてください。", "enum": "スコアとコンティニューに負の値は入力できません。"},
+ ar:{"igtlevels": "المقاطع (IGT)", "igttime": "الوقت داخل اللعبة", "igtfmt": "الصيغة: m:ss أو m:ss.ms أو بالثواني.", "igtcount": "المقاطع المدخلة", "igttotal": "مجموع IGT", "time": "الوقت", "start": "وقت البداية", "end": "وقت النهاية", "format": "الصيغة: h:mm:ss.ms أو mm:ss.ms أو بالثواني.", "levels": "المراحل", "stage": "المرحلة", "points": "النقاط (K)", "continues": "مرات الاستمرار", "nobonus": "لا توجد مكافأة وقت من SCZ إلى DEZ.", "results": "النتائج", "total": "مجموع النقاط", "tbadj": "تعديل TB", "cadj": "تعديل C", "rta": "الوقت (RTA)", "tb": "الوقت ‎-TB", "tbc": "الوقت ‎-TBC", "copy": "نسخ النتيجة", "copied": "تم النسخ!", "example": "تحميل مثال", "clear": "مسح الكل", "footer": "أداة من صنع Keingz7. هذه الأداة غير تابعة لشركة SEGA ولا لموقع speedrun.com. ‏Sonic the Hedgehog سلسلة ألعاب مملوكة لشركة SEGA.", "etime": "تحقق من صيغة الوقت.", "eorder": "يجب أن يكون وقت النهاية بعد وقت البداية.", "enum": "لا يمكن أن تكون النقاط أو مرات الاستمرار سالبة."}
 };
 const $=id=>document.getElementById(id);
-let lang='en';
+let lang='en',mode='rta';
+$('splits').innerHTML=SPLITS.map((s,i)=>`<tr><td>${s}</td><td><input dir="ltr" id="g${i}" placeholder="0:00" autocomplete="off" aria-label="${s} IGT"></td></tr>`).join('');
 
 $('stages').innerHTML=STAGES.map((s,i)=>`<tr><td>${s}</td>
 <td><input type="number" min="0" step="0.1" inputmode="decimal" id="k${i}" aria-label="${s} K"></td>
@@ -124,7 +159,25 @@ function sum(prefix){
   });
   return {total,ok};
 }
+function calcIgt(){
+  let total=0,count=0,bad=false;
+  SPLITS.forEach((_,i)=>{
+    const el=$('g'+i),text=el.value.trim(),v=parseTime(text),wrong=text!==''&&v===null;
+    el.classList.toggle('bad',wrong);
+    if(wrong)bad=true;else if(text){total+=v;count++}
+  });
+  $('igtcount').textContent=count+' / '+SPLITS.length;
+  $('igttotal').textContent=count&&!bad?fmt(total):'–';
+  $('igterror').textContent=bad?T[lang].etime:'';
+  $('igtcopy').disabled=bad||!count;
+}
+function setMode(m){
+  mode=m;
+  for(const x of ['rta','igt']){$('panel-'+x).hidden=x!==m;$('tab-'+x).setAttribute('aria-selected',x===m)}
+  save();
+}
 function calc(){
+  calcIgt();
   const k=sum('k'),c=sum('c'),a=parseTime($('start').value),b=parseTime($('end').value);
   for(const [id,v] of [['start',a],['end',b]])$(id).classList.toggle('bad',v===null&&$(id).value.trim()!=='');
   const tbAdj=k.total/RATE,cAdj=c.total;
@@ -146,9 +199,10 @@ function calc(){
 }
 const values=p=>STAGES.map((_,i)=>$(p+i).value);
 function save(){
-  try{localStorage.setItem('s2retime-v2',JSON.stringify({lang,start:$('start').value,end:$('end').value,k:values('k'),c:values('c')}))}catch(e){}
+  try{localStorage.setItem('s2retime-v2',JSON.stringify({lang,mode,g:SPLITS.map((_,i)=>$('g'+i).value),start:$('start').value,end:$('end').value,k:values('k'),c:values('c')}))}catch(e){}
 }
 function fill(d){
+  SPLITS.forEach((_,i)=>$('g'+i).value=d.g?.[i]??'');
   $('start').value=d.start||'';$('end').value=d.end||'';
   STAGES.forEach((_,i)=>{$('k'+i).value=d.k?.[i]??'';$('c'+i).value=d.c?.[i]??''});
 }
@@ -161,17 +215,23 @@ function setLang(l){
 }
 document.addEventListener('input',calc);
 $('lang').onchange=e=>setLang(e.target.value);
-$('example').onclick=()=>{fill(EXAMPLE);calc()};
-$('clear').onclick=()=>{fill({});calc()};
-$('copy').onclick=async()=>{
-  const text=`RTA: ${$('rta').textContent} | -TB: ${$('tb').textContent} | -TBC: ${$('tbc').textContent}`;
-  try{await navigator.clipboard.writeText(text);$('copy').textContent=T[lang].copied;setTimeout(()=>$('copy').textContent=T[lang].copy,1500)}
+$('example').onclick=()=>{fill({...EXAMPLE,g:SPLITS.map((_,i)=>$('g'+i).value)});calc()};
+$('clear').onclick=()=>{fill({g:SPLITS.map((_,i)=>$('g'+i).value)});calc()};
+async function copyText(text,btn){
+  try{await navigator.clipboard.writeText(text);btn.textContent=T[lang].copied;setTimeout(()=>btn.textContent=T[lang].copy,1500)}
   catch(e){prompt(T[lang].copy,text)}
-};
+}
+$('copy').onclick=()=>copyText(`RTA: ${$('rta').textContent} | -TB: ${$('tb').textContent} | -TBC: ${$('tbc').textContent}`,$('copy'));
+$('igtcopy').onclick=()=>copyText(`IGT: ${$('igttotal').textContent}`,$('igtcopy'));
+$('igtclear').onclick=()=>{SPLITS.forEach((_,i)=>$('g'+i).value='');calc()};
+$('tab-rta').onclick=()=>setMode('rta');
+$('tab-igt').onclick=()=>setMode('igt');
 let saved={};
 try{saved=JSON.parse(localStorage.getItem('s2retime-v2'))||{}}catch(e){}
 fill(saved);
+mode=saved.mode==='igt'?'igt':'rta';
 setLang(Object.hasOwn(T,saved.lang)?saved.lang:'en');
+setMode(mode);
 </script>
 </body>
 </html>
