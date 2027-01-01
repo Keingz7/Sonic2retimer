@@ -26,7 +26,7 @@ There is no Time Bonus from Sky Chase Zone to Death Egg Zone, so those stages ar
 | Value | Formula |
 |---|---|
 | TB adjustment (seconds) | Total points in thousands / 5.99228 |
-| C adjustment (seconds) | 1 second per continue |
+| C adjustment (seconds) | 2 second per continue |
 | Time -TB | End - Start - TB adjustment |
 | Time -TBC | End - Start - TB adjustment - C adjustment |
 
