@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sonic the Hedgehog 2 Retime Calculator (RTA-TBC)</title>
+<style>
+:root{--bg:#0b1440;--panel:#14215c;--line:#2c3c8c;--text:#f2f5ff;--muted:#a9b4e0;--gold:#ffd23f;--bad:#ff7a7a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:20px 16px 40px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+h1{margin:0;color:var(--gold);font:700 1.6rem/1.2 ui-monospace,Consolas,monospace;text-shadow:3px 3px 0 #000}
+h2{margin:0 0 10px;font-size:1rem;color:var(--gold)}
+.stripe{height:14px;margin:14px 0;background:repeating-conic-gradient(#c8792a 0 25%,#7a3f12 0 50%) 0 0/14px 14px}
+section{background:var(--panel);border:2px solid var(--line);border-radius:8px;padding:14px;margin-bottom:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{display:block;color:var(--muted);font-size:.9rem}
+input,button,select{font:inherit;color:var(--text);background:var(--bg);border:2px solid var(--line);border-radius:6px;padding:6px 8px}
+input{width:100%;font-family:ui-monospace,Consolas,monospace}
+input.bad{border-color:var(--bad)}
+button,select{cursor:pointer}
+button:hover,select:hover{border-color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+table{width:100%;border-collapse:collapse}
+th{text-align:start;color:var(--muted);font-weight:400;font-size:.9rem}
+th,td{padding:3px 4px}
+td:first-child{font:700 1rem ui-monospace,Consolas,monospace;width:64px}
+dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0}
+dt{color:var(--muted)}
+dd{margin:0;text-align:end;direction:ltr;font-family:ui-monospace,Consolas,monospace}
+.final{font-size:1.5rem;font-weight:700;color:var(--gold)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#error{color:var(--bad);margin:8px 0 0}
+p.note{color:var(--muted);font-size:.9rem}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1 dir="ltr">SONIC THE HEDGEHOG 2<br>RETIME CALCULATOR</h1>
+  <select id="lang" aria-label="Language"><option value="en" lang="en">English</option><option value="es" lang="es">Español</option><option value="pt" lang="pt">Português</option><option value="fr" lang="fr">Français</option><option value="zh" lang="zh">中文</option><option value="ja" lang="ja">日本語</option><option value="ar" lang="ar">العربية</option></select>
+</header>
+<div class="stripe" aria-hidden="true"></div>
+
+<section>
+  <h2 data-t="time"></h2>
+  <div class="two">
+    <label><span data-t="start"></span><input dir="ltr" id="start" placeholder="0:00:10.000" autocomplete="off"></label>
+    <label><span data-t="end"></span><input dir="ltr" id="end" placeholder="0:27:41.000" autocomplete="off"></label>
+  </div>
+  <p class="note" data-t="format"></p>
+</section>
+
+<section>
+  <h2 data-t="levels"></h2>
+  <table>
+    <thead><tr><th data-t="stage"></th><th data-t="points"></th><th data-t="continues"></th></tr></thead>
+    <tbody id="stages"></tbody>
+  </table>
+  <p class="note" data-t="nobonus"></p>
+</section>
+
+<section aria-live="polite">
+  <h2 data-t="results"></h2>
+  <dl>
+    <dt data-t="total"></dt><dd id="total"></dd>
+    <dt data-t="tbadj"></dt><dd id="tbadj"></dd>
+    <dt data-t="cadj"></dt><dd id="cadj"></dd>
+    <dt data-t="rta"></dt><dd id="rta"></dd>
+    <dt data-t="tb"></dt><dd id="tb"></dd>
+    <dt data-t="tbc"></dt><dd id="tbc" class="final"></dd>
+  </dl>
+  <p id="error"></p>
+  <div class="row">
+    <button id="copy" type="button" data-t="copy"></button>
+    <button id="example" type="button" data-t="example"></button>
+    <button id="clear" type="button" data-t="clear"></button>
+  </div>
+</section>
+<p class="note" data-t="footer"></p>
+</main>
+<script>
+const STAGES=['EH1','EH2','CP1','CP2','AR1','AR2','CN1','CN2','HT1','HT2','MC1','MC2','OO1','OO2','M1','M2','M3'];
+const EXAMPLE={start:'0:00:10.000',end:'0:27:41.000',
+  k:[50,5,50,10,50,5,5,4,4,4,5,5,5,4,4,4,2],c:[2,0,2,2,2,0,0,0,0,0,0,0,0,0,0,0,0]};
+const RATE=5.99228; // miles de puntos contados por segundo (NTSC)
+const T={
+ en:{"time": "Time", "start": "Start time", "end": "End time", "format": "Format: h:mm:ss.ms, mm:ss.ms or seconds.", "levels": "Individual levels", "stage": "Stage", "points": "Points (K)", "continues": "Continues", "nobonus": "No Time Bonus in SCZ to DEZ.", "results": "Results", "total": "Total points", "tbadj": "TB adjust", "cadj": "C adjust", "rta": "Time (RTA)", "tb": "Time -TB", "tbc": "Time -TBC", "copy": "Copy result", "copied": "Copied!", "example": "Load example", "clear": "Clear all", "footer": "Tool made by Keingz7. This is not affiliated with SEGA or speedrun.com. Sonic the Hedgehog is a franchise owned by SEGA.", "etime": "Check the time format.", "eorder": "End time must be later than start time.", "enum": "Points and continues cannot be negative."},
+ es:{"time": "Tiempo", "start": "Inicio", "end": "Final", "format": "Formato: h:mm:ss.ms, mm:ss.ms o segundos.", "levels": "Niveles individuales", "stage": "Nivel", "points": "Puntos (K)", "continues": "Continues", "nobonus": "No hay Time Bonus de SCZ a DEZ.", "results": "Resultados", "total": "Puntos totales", "tbadj": "Ajuste TB", "cadj": "Ajuste C", "rta": "Tiempo (RTA)", "tb": "Tiempo -TB", "tbc": "Tiempo -TBC", "copy": "Copiar resultado", "copied": "¡Copiado!", "example": "Cargar ejemplo", "clear": "Borrar todo", "footer": "Herramienta hecha por Keingz7. Esto no está afiliado a SEGA ni a speedrun.com. Sonic the Hedgehog es una franquicia propietaria de SEGA.", "etime": "Revisa el formato del tiempo.", "eorder": "El final debe ser mayor que el inicio.", "enum": "Los puntos y continues no pueden ser negativos."},
+ pt:{"time": "Tempo", "start": "Início", "end": "Fim", "format": "Formato: h:mm:ss.ms, mm:ss.ms ou segundos.", "levels": "Níveis individuais", "stage": "Fase", "points": "Pontos (K)", "continues": "Continues", "nobonus": "Não há Time Bonus de SCZ a DEZ.", "results": "Resultados", "total": "Pontos totais", "tbadj": "Ajuste TB", "cadj": "Ajuste C", "rta": "Tempo (RTA)", "tb": "Tempo -TB", "tbc": "Tempo -TBC", "copy": "Copiar resultado", "copied": "Copiado!", "example": "Carregar exemplo", "clear": "Limpar tudo", "footer": "Ferramenta feita por Keingz7. Não é afiliada à SEGA nem ao speedrun.com. Sonic the Hedgehog é uma franquia de propriedade da SEGA.", "etime": "Verifique o formato do tempo.", "eorder": "O fim deve ser maior que o início.", "enum": "Pontos e continues não podem ser negativos."},
+ fr:{"time": "Temps", "start": "Début", "end": "Fin", "format": "Format : h:mm:ss.ms, mm:ss.ms ou secondes.", "levels": "Niveaux individuels", "stage": "Niveau", "points": "Points (K)", "continues": "Continues", "nobonus": "Pas de Time Bonus de SCZ à DEZ.", "results": "Résultats", "total": "Total des points", "tbadj": "Ajustement TB", "cadj": "Ajustement C", "rta": "Temps (RTA)", "tb": "Temps -TB", "tbc": "Temps -TBC", "copy": "Copier le résultat", "copied": "Copié !", "example": "Charger l’exemple", "clear": "Tout effacer", "footer": "Outil créé par Keingz7. Il n’est affilié ni à SEGA ni à speedrun.com. Sonic the Hedgehog est une franchise appartenant à SEGA.", "etime": "Vérifiez le format du temps.", "eorder": "La fin doit être postérieure au début.", "enum": "Les points et les continues ne peuvent pas être négatifs."},
+ zh:{"time": "时间", "start": "开始时间", "end": "结束时间", "format": "格式：h:mm:ss.ms、mm:ss.ms 或秒数。", "levels": "各关卡", "stage": "关卡", "points": "分数 (K)", "continues": "续关次数", "nobonus": "SCZ 至 DEZ 没有时间奖励。", "results": "结果", "total": "总分", "tbadj": "时间奖励修正 (TB)", "cadj": "续关修正 (C)", "rta": "时间 (RTA)", "tb": "时间 -TB", "tbc": "时间 -TBC", "copy": "复制结果", "copied": "已复制！", "example": "载入示例", "clear": "全部清除", "footer": "本工具由 Keingz7 制作。本工具与 SEGA 及 speedrun.com 无关联。Sonic the Hedgehog 是 SEGA 旗下的系列作品。", "etime": "请检查时间格式。", "eorder": "结束时间必须晚于开始时间。", "enum": "分数和续关次数不能为负数。"},
+ ja:{"time": "タイム", "start": "開始時間", "end": "終了時間", "format": "形式：h:mm:ss.ms、mm:ss.ms、または秒数。", "levels": "各ステージ", "stage": "ステージ", "points": "スコア (K)", "continues": "コンティニュー", "nobonus": "SCZからDEZまではタイムボーナスがありません。", "results": "結果", "total": "合計スコア", "tbadj": "TB補正", "cadj": "C補正", "rta": "タイム (RTA)", "tb": "タイム -TB", "tbc": "タイム -TBC", "copy": "結果をコピー", "copied": "コピーしました！", "example": "例を読み込む", "clear": "すべて消去", "footer": "Keingz7が制作したツールです。SEGAおよびspeedrun.comとは一切関係ありません。Sonic the HedgehogはSEGAが所有するフランチャイズです。", "etime": "時間の形式を確認してください。", "eorder": "終了時間は開始時間より後にしてください。", "enum": "スコアとコンティニューに負の値は入力できません。"},
+ ar:{"time": "الوقت", "start": "وقت البداية", "end": "وقت النهاية", "format": "الصيغة: h:mm:ss.ms أو mm:ss.ms أو بالثواني.", "levels": "المراحل", "stage": "المرحلة", "points": "النقاط (K)", "continues": "مرات الاستمرار", "nobonus": "لا توجد مكافأة وقت من SCZ إلى DEZ.", "results": "النتائج", "total": "مجموع النقاط", "tbadj": "تعديل TB", "cadj": "تعديل C", "rta": "الوقت (RTA)", "tb": "الوقت ‎-TB", "tbc": "الوقت ‎-TBC", "copy": "نسخ النتيجة", "copied": "تم النسخ!", "example": "تحميل مثال", "clear": "مسح الكل", "footer": "أداة من صنع Keingz7. هذه الأداة غير تابعة لشركة SEGA ولا لموقع speedrun.com. ‏Sonic the Hedgehog سلسلة ألعاب مملوكة لشركة SEGA.", "etime": "تحقق من صيغة الوقت.", "eorder": "يجب أن يكون وقت النهاية بعد وقت البداية.", "enum": "لا يمكن أن تكون النقاط أو مرات الاستمرار سالبة."}
+};
+const $=id=>document.getElementById(id);
+let lang='en';
+
+$('stages').innerHTML=STAGES.map((s,i)=>`<tr><td>${s}</td>
+<td><input type="number" min="0" step="0.1" inputmode="decimal" id="k${i}" aria-label="${s} K"></td>
+<td><input type="number" min="0" step="1" inputmode="numeric" id="c${i}" aria-label="${s} C"></td></tr>`).join('');
+
+function parseTime(text){
+  const s=text.trim().replace(',','.');
+  if(!/^(\d+:){0,2}\d+(\.\d+)?$/.test(s))return null;
+  const p=s.split(':').map(Number);
+  if(p.slice(1).some(n=>n>=60))return null;
+  return p.reduce((a,n)=>a*60+n,0);
+}
+function fmt(sec){
+  const ms=Math.round(Math.abs(sec)*1000),p=(n,l=2)=>String(n).padStart(l,'0');
+  return (sec<0&&ms?'-':'')+Math.floor(ms/3600000)+':'+p(Math.floor(ms/60000)%60)+':'+p(Math.floor(ms/1000)%60)+'.'+p(ms%1000,3);
+}
+function sum(prefix){
+  let total=0,ok=true;
+  STAGES.forEach((_,i)=>{
+    const el=$(prefix+i),v=Number(el.value||0),bad=el.validity.badInput||v<0;
+    el.classList.toggle('bad',bad);
+    if(bad)ok=false;else total+=v;
+  });
+  return {total,ok};
+}
+function calc(){
+  const k=sum('k'),c=sum('c'),a=parseTime($('start').value),b=parseTime($('end').value);
+  for(const [id,v] of [['start',a],['end',b]])$(id).classList.toggle('bad',v===null&&$(id).value.trim()!=='');
+  const tbAdj=k.total/RATE,cAdj=c.total;
+  const filled=$('start').value.trim()&&$('end').value.trim();
+  let error='';
+  if(!k.ok||!c.ok)error='enum';
+  else if(filled&&(a===null||b===null))error='etime';
+  else if(filled&&b<=a)error='eorder';
+  const ready=filled&&!error;
+  $('total').textContent=Math.round(k.total*1000).toLocaleString(lang==='ar'?'en':lang);
+  $('tbadj').textContent=fmt(tbAdj);
+  $('cadj').textContent=fmt(cAdj);
+  $('rta').textContent=ready?fmt(b-a):'–';
+  $('tb').textContent=ready?fmt(b-a-tbAdj):'–';
+  $('tbc').textContent=ready?fmt(b-a-tbAdj-cAdj):'–';
+  $('error').textContent=error?T[lang][error]:'';
+  $('copy').disabled=!ready;
+  save();
+}
+const values=p=>STAGES.map((_,i)=>$(p+i).value);
+function save(){
+  try{localStorage.setItem('s2retime-v2',JSON.stringify({lang,start:$('start').value,end:$('end').value,k:values('k'),c:values('c')}))}catch(e){}
+}
+function fill(d){
+  $('start').value=d.start||'';$('end').value=d.end||'';
+  STAGES.forEach((_,i)=>{$('k'+i).value=d.k?.[i]??'';$('c'+i).value=d.c?.[i]??''});
+}
+function setLang(l){
+  lang=l;document.documentElement.lang=l;
+  document.documentElement.dir=l==='ar'?'rtl':'ltr';
+  document.querySelectorAll('[data-t]').forEach(e=>e.textContent=T[l][e.dataset.t]);
+  $('lang').value=l;
+  calc();
+}
+document.addEventListener('input',calc);
+$('lang').onchange=e=>setLang(e.target.value);
+$('example').onclick=()=>{fill(EXAMPLE);calc()};
+$('clear').onclick=()=>{fill({});calc()};
+$('copy').onclick=async()=>{
+  const text=`RTA: ${$('rta').textContent} | -TB: ${$('tb').textContent} | -TBC: ${$('tbc').textContent}`;
+  try{await navigator.clipboard.writeText(text);$('copy').textContent=T[lang].copied;setTimeout(()=>$('copy').textContent=T[lang].copy,1500)}
+  catch(e){prompt(T[lang].copy,text)}
+};
+let saved={};
+try{saved=JSON.parse(localStorage.getItem('s2retime-v2'))||{}}catch(e){}
+fill(saved);
+setLang(Object.hasOwn(T,saved.lang)?saved.lang:'en');
+</script>
+</body>
+</html>
