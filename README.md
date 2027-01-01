@@ -8,7 +8,7 @@ A web tool to retime speedruns of **Sonic the Hedgehog 2** (Sega Mega Drive / Ge
 
 - RTA, -TB and -TBC times with millisecond precision
 - Points and continues for each stage, from Emerald Hill 1 to Metropolis 3
-- 9 languages: English, Español, Português, Français, Italiano, Русский, 中文, 日本語, العربية
+- 10 languages: English, Español, Português, Français, Italiano, Русский, 中文, 日本語, 한국어, العربية
 - Copy your results with one click
 - Your data is saved in your browser
 - Works on desktop and mobile
