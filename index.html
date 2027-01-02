@@ -230,7 +230,6 @@ $('tab-igt').onclick=()=>setMode('igt');
 let saved={};
 try{saved=JSON.parse(localStorage.getItem('s2retime-v2'))||{}}catch(e){}
 fill(saved);
-mode=saved.mode==='igt'?'igt':'rta';
 setLang(Object.hasOwn(T,saved.lang)?saved.lang:'en');
 setMode(mode);
 </script>
